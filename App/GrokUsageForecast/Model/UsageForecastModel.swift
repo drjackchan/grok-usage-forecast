@@ -93,6 +93,7 @@ final class UsageForecastModel: ObservableObject, DashboardSessionDelegate {
 
     func signIn() {
         acceptsDashboard = true
+        presenter.hideSignInFailure()
         presenter.show()
         beginLoad(manual: true)
     }
@@ -175,7 +176,10 @@ final class UsageForecastModel: ObservableObject, DashboardSessionDelegate {
         case .server:
             coordinator.recordServerError()
         case .other:
-            guard isSignedIn else { return }
+            guard isSignedIn else {
+                presenter.showSignInFailure()
+                return
+            }
             coordinator.recordFailure()
         }
     }
@@ -185,6 +189,12 @@ final class UsageForecastModel: ObservableObject, DashboardSessionDelegate {
         isRefreshing = false
         guard isSignedIn else { return }
         coordinator.recordFailure()
+    }
+
+    func dashboardSessionDidFailSignIn() {
+        guard acceptsDashboard, !isSignedIn else { return }
+        isRefreshing = false
+        presenter.showSignInFailure()
     }
 
     func dashboardSessionDidUpdateValidators(eTag: String?, lastModified: String?) {
@@ -209,6 +219,7 @@ final class UsageForecastModel: ObservableObject, DashboardSessionDelegate {
         // Next turn: ordering a window here re-enters SwiftUI layout and aborts.
         presenter.schedulePark()
         presenter.onClose = { [weak self] in self?.session.closePopups() }
+        presenter.onRetry = { [weak self] in self?.signIn() }
         coordinator.onFire = { [weak self] in
             self?.refresh()
         }

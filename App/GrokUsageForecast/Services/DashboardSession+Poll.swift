@@ -44,6 +44,18 @@ extension DashboardSession {
             publish(document.text.isEmpty ? "Waiting for usage" : "No usage percent yet")
             return
         }
+        if let pageURL = webView.url, DashboardURL.isSignInCompletionURL(pageURL) {
+            if isLast {
+                failSignInIfNeeded()
+            } else {
+                publish("Completing sign-in")
+            }
+            return
+        }
+        if let pageURL = webView.url, DashboardURL.isAuthInProgress(pageURL) {
+            publish("Waiting for sign-in")
+            return
+        }
         guard isLast, !stalled else {
             publish(document.text.isEmpty ? "Waiting for the page" : "No usage percent yet")
             return
@@ -132,7 +144,7 @@ extension DashboardSession {
 
     func captureCookieChain(urlString: String, body: Data) {
         let lowered = urlString.lowercased()
-        guard lowered.contains("cookie-chain") || lowered.contains("accounts.spacexsi.com") else { return }
+        guard lowered.contains("cookie-chain") else { return }
         if let destination = DashboardURL.cookieChainDestination(in: body) {
             cookieDestination = destination
         }
@@ -178,6 +190,24 @@ extension DashboardSession {
         if let url = webView.url, DashboardURL.isIntermediateHop(url, domLength: domTextLength) {
             schedulePolls()
         }
+    }
+
+    func scheduleSignInCompletionWatch() {
+        pollGeneration += 1
+        let generation = pollGeneration
+        let token = loadToken
+        let timeout = DashboardURL.signInCompletionTimeoutSeconds
+        for delay in [2.0, 8.0, 15.0, timeout] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                self?.poll(token: token, generation: generation, isLast: delay == timeout)
+            }
+        }
+    }
+
+    func failSignInIfNeeded() {
+        guard !settled else { return }
+        publish("Sign-in did not finish")
+        delegate?.dashboardSessionDidFailSignIn()
     }
 
     func beginNavigation(

@@ -85,6 +85,47 @@ final class DashboardURLTests: XCTestCase {
                 destination: nil
             )
         )
+        XCTAssertNil(
+            DashboardURL.navigationAfterCookieChain(
+                pageURL: url("https://accounts.spacexsi.com/oauth-complete"),
+                domLength: 0,
+                destination: grok
+            )
+        )
+    }
+
+    func testAccountsHostSignInIsNotACookieChainHop() {
+        let signIn = url("https://accounts.spacexsi.com/sign-in")
+        let complete = url("https://accounts.spacexsi.com/oauth-complete")
+        let ssoComplete = url("https://accounts.spacexsi.com/sso-complete")
+        let callback = url("https://accounts.spacexsi.com/auth/x-callback/verify")
+        XCTAssertFalse(DashboardURL.isCookieChainURL(signIn))
+        XCTAssertFalse(DashboardURL.isCookieChainURL(complete))
+        XCTAssertTrue(DashboardURL.isSignInURL(signIn))
+        XCTAssertTrue(DashboardURL.isSignInCompletionURL(complete))
+        XCTAssertTrue(DashboardURL.isSignInCompletionURL(ssoComplete))
+        XCTAssertTrue(DashboardURL.isSignInCompletionURL(callback))
+        XCTAssertTrue(DashboardURL.isAuthInProgress(complete))
+        XCTAssertFalse(DashboardURL.isIntermediateHop(complete, domLength: 48))
+        XCTAssertFalse(DashboardURL.isIntermediateHop(signIn, domLength: 48))
+        XCTAssertTrue(
+            DashboardURL.isCompletingSignInDocument(
+                "Completing sign-in Verifying your device to keep your account secure…"
+            )
+        )
+        XCTAssertFalse(DashboardURL.shouldInjectUsageHook(url: complete))
+        XCTAssertTrue(DashboardURL.shouldInjectUsageHook(url: url("https://grok.com/dashboard/usage")))
+        XCTAssertFalse(DashboardURL.shouldCancelDashboardHTTPFailure(url: complete))
+        XCTAssertFalse(
+            DashboardURL.shouldCancelDashboardHTTPFailure(url: url("https://cursor.com/api/auth/login"))
+        )
+        XCTAssertTrue(
+            DashboardURL.shouldCancelDashboardHTTPFailure(url: url("https://grok.com/dashboard/usage"))
+        )
+        XCTAssertTrue(DashboardURL.shouldFallbackToEntry(pageURL: signIn, attemptedDirect: true, alreadyFellBack: false))
+        XCTAssertFalse(
+            DashboardURL.shouldFallbackToEntry(pageURL: complete, attemptedDirect: true, alreadyFellBack: false)
+        )
     }
 
     func testDirectLoadFallsBackToEntryOnSignIn() {

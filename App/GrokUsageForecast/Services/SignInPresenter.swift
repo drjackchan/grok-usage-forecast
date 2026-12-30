@@ -7,11 +7,14 @@ import WebKit
 final class SignInPresenter: NSObject, NSWindowDelegate {
     private var window: NSWindow?
     private weak var webView: WKWebView?
+    private var container: NSView?
+    private var failureBanner: NSView?
     private var didPromote = false
     private var isPresenting = false
     private var isParked = false
     // Called whenever the sign-in window closes, so open OAuth popups close too.
     var onClose: (() -> Void)?
+    var onRetry: (() -> Void)?
 
     func attach(_ webView: WKWebView) {
         self.webView = webView
@@ -37,8 +40,18 @@ final class SignInPresenter: NSObject, NSWindowDelegate {
         }
     }
 
+    func showSignInFailure() {
+        failureBanner?.isHidden = false
+        show()
+    }
+
+    func hideSignInFailure() {
+        failureBanner?.isHidden = true
+    }
+
     func close() {
         onClose?()
+        hideSignInFailure()
         isPresenting = false
         park()
         restorePolicy()
@@ -46,6 +59,7 @@ final class SignInPresenter: NSObject, NSWindowDelegate {
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         onClose?()
+        hideSignInFailure()
         isPresenting = false
         park()
         restorePolicy()
@@ -82,10 +96,79 @@ final class SignInPresenter: NSObject, NSWindowDelegate {
             return window
         }
         let window = makeWindow()
-        window.contentView = webView
+        let container = makeContainer()
+        window.contentView = container
         window.initialFirstResponder = webView
+        self.container = container
         self.window = window
         return window
+    }
+
+    private func makeContainer() -> NSView {
+        let container = NSView(frame: NSRect(x: 0, y: 0, width: 960, height: 720))
+        if let webView {
+            webView.translatesAutoresizingMaskIntoConstraints = false
+            container.addSubview(webView)
+        }
+        let banner = makeFailureBanner()
+        banner.translatesAutoresizingMaskIntoConstraints = false
+        banner.isHidden = true
+        container.addSubview(banner)
+        failureBanner = banner
+        var constraints: [NSLayoutConstraint] = [
+            banner.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            banner.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            banner.bottomAnchor.constraint(equalTo: container.bottomAnchor)
+        ]
+        if let webView {
+            constraints += [
+                webView.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+                webView.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+                webView.topAnchor.constraint(equalTo: container.topAnchor),
+                webView.bottomAnchor.constraint(equalTo: container.bottomAnchor)
+            ]
+        }
+        NSLayoutConstraint.activate(constraints)
+        return container
+    }
+
+    private func makeFailureBanner() -> NSView {
+        let banner = NSView()
+        banner.wantsLayer = true
+        banner.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
+
+        let title = NSTextField(labelWithString: WelcomeCopy.signInFailedTitle)
+        title.font = .boldSystemFont(ofSize: 13)
+        let detail = NSTextField(labelWithString: WelcomeCopy.signInFailedDetail)
+        detail.font = .systemFont(ofSize: 12)
+        detail.textColor = .secondaryLabelColor
+        let retry = NSButton(title: WelcomeCopy.signInRetry, target: self, action: #selector(retrySignIn))
+        retry.bezelStyle = .rounded
+        retry.keyEquivalent = "\r"
+
+        let text = NSStackView(views: [title, detail])
+        text.orientation = .vertical
+        text.alignment = .leading
+        text.spacing = 2
+
+        let row = NSStackView(views: [text, retry])
+        row.orientation = .horizontal
+        row.alignment = .centerY
+        row.spacing = 12
+        row.translatesAutoresizingMaskIntoConstraints = false
+        banner.addSubview(row)
+        NSLayoutConstraint.activate([
+            row.leadingAnchor.constraint(equalTo: banner.leadingAnchor, constant: 16),
+            row.trailingAnchor.constraint(equalTo: banner.trailingAnchor, constant: -16),
+            row.topAnchor.constraint(equalTo: banner.topAnchor, constant: 12),
+            row.bottomAnchor.constraint(equalTo: banner.bottomAnchor, constant: -12)
+        ])
+        return banner
+    }
+
+    @objc private func retrySignIn() {
+        hideSignInFailure()
+        onRetry?()
     }
 
     private func restorePolicy() {
