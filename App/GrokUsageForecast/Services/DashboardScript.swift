@@ -7,6 +7,11 @@ enum DashboardScript {
     // can record the path and keys without treating the envelope as usage JSON.
     static let source = """
     (function () {
+      var host = (location.hostname || "").toLowerCase();
+      var path = (location.pathname || "").toLowerCase();
+      var dashboardHost = host === "grok.com" || host.slice(-9) === ".grok.com"
+        || host === "cursor.com" || host.slice(-11) === ".cursor.com";
+      if (!dashboardHost || path.indexOf("dashboard") === -1) { return; }
       if (window.__grokUsageForecastHooked) { return; }
       window.__grokUsageForecastHooked = true;
       function requestURL(input) {

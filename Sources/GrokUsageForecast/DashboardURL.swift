@@ -12,6 +12,7 @@ public enum DashboardURL {
     public static let entryURL = URL(string: "https://cursor.com/dashboard?tab=usage")!
     public static let preferredUsageURL = URL(string: "https://grok.com/dashboard/usage")!
     public static let cookieChainGraceSeconds: TimeInterval = 4.5
+    public static let signInCompletionTimeoutSeconds: TimeInterval = 30
 
     public static func isDashboardHost(_ host: String) -> Bool {
         let host = host.lowercased()
@@ -38,27 +39,65 @@ public enum DashboardURL {
         return path.contains("/dashboard/api/dashboard/") && path.contains("usage")
     }
 
-    /// Cookie-chain and the accounts.spacexsi.com SSO host are intermediate hops.
-    public static func isCookieChainURL(_ url: URL) -> Bool {
-        if url.path.lowercased().contains("cookie-chain") { return true }
-        let host = url.host?.lowercased() ?? ""
+    public static func isAuthHost(_ host: String) -> Bool {
+        let host = host.lowercased()
         return host == "accounts.spacexsi.com" || host.hasSuffix(".accounts.spacexsi.com")
+            || host == "accounts.x.ai" || host.hasSuffix(".accounts.x.ai")
+            || host == "authenticator.cursor.sh" || host.hasSuffix(".authenticator.cursor.sh")
+            || host == "authenticate.cursor.sh" || host.hasSuffix(".authenticate.cursor.sh")
+    }
+
+    /// Only the cookie-chain path is a hop. The accounts host also serves sign-in
+    /// and the Completing sign-in screen, which must be allowed to finish.
+    public static func isCookieChainURL(_ url: URL) -> Bool {
+        url.path.lowercased().contains("cookie-chain")
+    }
+
+    public static func isSignInCompletionURL(_ url: URL) -> Bool {
+        let path = url.path.lowercased()
+        return path.contains("/oauth-complete")
+            || path.contains("/sso-complete")
+            || path.contains("/auth/x-callback")
+            || path.contains("/exchange-token/complete")
     }
 
     public static func isSignInURL(_ url: URL) -> Bool {
+        if isCookieChainURL(url) { return false }
         let path = url.path.lowercased()
         if path.contains("/login") || path.contains("/sign-in") || path.contains("/signin") || path.contains("sign_in") {
             return true
         }
         let host = url.host?.lowercased() ?? ""
-        return host == "authenticator.cursor.sh" || host.hasSuffix(".authenticator.cursor.sh")
+        return isAuthHost(host)
+    }
+
+    public static func isAuthInProgress(_ url: URL) -> Bool {
+        isCookieChainURL(url) || isSignInURL(url) || isSignInCompletionURL(url)
+    }
+
+    public static func isCompletingSignInDocument(_ text: String) -> Bool {
+        let lowered = text.lowercased()
+        return lowered.contains("completing sign-in") && lowered.contains("verifying your device")
+    }
+
+    /// Usage hooks belong on dashboard pages. Auth pages keep native fetch so
+    /// device verification and OAuth completion can finish.
+    public static func shouldInjectUsageHook(url: URL?) -> Bool {
+        guard let url, let host = url.host, isDashboardHost(host) else { return false }
+        return url.path.lowercased().contains("dashboard")
+    }
+
+    /// Dashboard HTTP failures cancel the load. Auth and challenge responses stay visible.
+    public static func shouldCancelDashboardHTTPFailure(url: URL?) -> Bool {
+        guard let url, let host = url.host, isDashboardHost(host) else { return false }
+        return url.path.lowercased().contains("dashboard")
     }
 
     /// An SSO hop is not the finished dashboard. Cookie-chain always counts.
     /// Other auth hosts count only while the document is still empty.
     public static func isIntermediateHop(_ url: URL, domLength: Int) -> Bool {
         if isCookieChainURL(url) { return true }
-        guard domLength == 0, !isDashboard(url), !isSignInURL(url) else { return false }
+        guard domLength == 0, !isDashboard(url), !isSignInURL(url), !isSignInCompletionURL(url) else { return false }
         let host = url.host?.lowercased() ?? ""
         return host.contains("spacexsi.com") || host.contains("auth") || host.contains("sso")
     }
@@ -89,7 +128,7 @@ public enum DashboardURL {
 
     /// A direct grok.com load that lands on sign-in should retry through `entryURL` once.
     public static func shouldFallbackToEntry(pageURL: URL, attemptedDirect: Bool, alreadyFellBack: Bool) -> Bool {
-        attemptedDirect && !alreadyFellBack && isSignInURL(pageURL)
+        attemptedDirect && !alreadyFellBack && isSignInURL(pageURL) && !isSignInCompletionURL(pageURL)
     }
 
     /// Where to go when a cookie-chain hop is still an empty document.

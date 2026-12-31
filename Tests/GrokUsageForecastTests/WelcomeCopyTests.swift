@@ -10,6 +10,12 @@ final class WelcomeCopyTests: XCTestCase {
         )
         XCTAssertEqual(WelcomeCopy.signInTitle, "Sign In to Grok")
         XCTAssertEqual(WelcomeCopy.syncingUsage, "Syncing usage...")
+        XCTAssertEqual(WelcomeCopy.signInFailedTitle, "Sign-in did not finish")
+        XCTAssertEqual(
+            WelcomeCopy.signInFailedDetail,
+            "Device verification stayed on Completing sign-in. Try again."
+        )
+        XCTAssertEqual(WelcomeCopy.signInRetry, "Try again")
         XCTAssertEqual(
             WelcomeCopy.bullets.map(\.symbol),
             ["lock.shield", "hand.raised", "person.crop.circle.badge.checkmark"]
@@ -26,7 +32,10 @@ final class WelcomeCopyTests: XCTestCase {
             WelcomeCopy.title,
             WelcomeCopy.subtitle,
             WelcomeCopy.signInTitle,
-            WelcomeCopy.syncingUsage
+            WelcomeCopy.syncingUsage,
+            WelcomeCopy.signInFailedTitle,
+            WelcomeCopy.signInFailedDetail,
+            WelcomeCopy.signInRetry
         ] + WelcomeCopy.bullets.map(\.text)
         assertNoDash(copy.joined(separator: "\n"))
     }

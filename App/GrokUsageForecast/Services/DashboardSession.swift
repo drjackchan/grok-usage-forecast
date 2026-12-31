@@ -16,6 +16,7 @@ protocol DashboardSessionDelegate: AnyObject {
     func dashboardSessionDidParse(_ dashboard: ParsedDashboard, at date: Date)
     func dashboardSessionDidFail(_ failure: DashboardLoadFailure)
     func dashboardSessionDidStall()
+    func dashboardSessionDidFailSignIn()
     func dashboardSessionDidUpdateValidators(eTag: String?, lastModified: String?)
     func dashboardSessionDidUpdateDiagnostic(_ diagnostic: UsageLoadDiagnostic)
 }
@@ -163,7 +164,7 @@ final class DashboardSession: NSObject, WKNavigationDelegate, WKUIDelegate {
         }
         let status = http.statusCode
         httpStatus = status
-        if status == 304 {
+        if status == 304, DashboardURL.shouldCancelDashboardHTTPFailure(url: http.url ?? webView.url) {
             publish("Not modified")
             switch RefreshPolicy.htmlShellLoad(
                 statusCode: status,
@@ -181,6 +182,10 @@ final class DashboardSession: NSObject, WKNavigationDelegate, WKUIDelegate {
             case .fetch:
                 decisionHandler(.allow)
             }
+            return
+        }
+        if !DashboardURL.shouldCancelDashboardHTTPFailure(url: http.url ?? webView.url) {
+            decisionHandler(.allow)
             return
         }
         if status == 429 {
@@ -231,9 +236,18 @@ final class DashboardSession: NSObject, WKNavigationDelegate, WKUIDelegate {
             return
         }
         // A cookie-chain didFinish is not the dashboard. Wait out the hop, then follow dest.
-        if DashboardURL.isIntermediateHop(url, domLength: 0) {
+        if DashboardURL.isCookieChainURL(url) || DashboardURL.isIntermediateHop(url, domLength: 0) {
             publish("Waiting for usage")
             scheduleCookieChainGrace()
+            return
+        }
+        if DashboardURL.isSignInCompletionURL(url) {
+            publish("Completing sign-in")
+            scheduleSignInCompletionWatch()
+            return
+        }
+        if DashboardURL.isAuthInProgress(url) {
+            publish("Waiting for sign-in")
             return
         }
         if let resolved = DashboardURL.rememberableDashboardURL(url) {

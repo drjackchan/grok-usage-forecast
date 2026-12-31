@@ -17,6 +17,9 @@ public enum WelcomeCopy {
     public static let subtitle = "See weekly burn pace and run-out time right from your menu bar."
     public static let signInTitle = "Sign In to Grok"
     public static let syncingUsage = "Syncing usage..."
+    public static let signInFailedTitle = "Sign-in did not finish"
+    public static let signInFailedDetail = "Device verification stayed on Completing sign-in. Try again."
+    public static let signInRetry = "Try again"
 
     public static let bullets: [WelcomeBullet] = [
         WelcomeBullet(symbol: "lock.shield", text: "100% on-device (no servers, no telemetry)"),
