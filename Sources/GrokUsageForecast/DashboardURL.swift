@@ -87,10 +87,29 @@ public enum DashboardURL {
         return url.path.lowercased().contains("dashboard")
     }
 
-    /// Dashboard HTTP failures cancel the load. Auth and challenge responses stay visible.
-    public static func shouldCancelDashboardHTTPFailure(url: URL?) -> Bool {
+    public static func isDashboardHTTPURL(_ url: URL?) -> Bool {
         guard let url, let host = url.host, isDashboardHost(host) else { return false }
         return url.path.lowercased().contains("dashboard")
+    }
+
+    /// Dashboard 429 and 5xx cancel the load. A 403 stays visible so a challenge
+    /// or a real rejection can finish or be shown. Other dashboard 4xx still cancel.
+    public static func shouldCancelDashboardHTTPFailure(status: Int, url: URL?) -> Bool {
+        guard isDashboardHTTPURL(url) else { return false }
+        if status == 403 { return false }
+        return status >= 400
+    }
+
+    public static func isSuccessfulDashboardLoad(url: URL?, status: Int?) -> Bool {
+        guard let url, isDashboard(url) else { return false }
+        guard let status else { return true }
+        return status < 400
+    }
+
+    /// WebKit reports a cancelled policy decision as frame load interrupted, code 102.
+    public static func isIgnorableNavigationCancel(domain: String, code: Int) -> Bool {
+        if code == NSURLErrorCancelled { return true }
+        return code == 102
     }
 
     /// An SSO hop is not the finished dashboard. Cookie-chain always counts.

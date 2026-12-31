@@ -9,6 +9,7 @@ final class SignInPresenter: NSObject, NSWindowDelegate {
     private weak var webView: WKWebView?
     private var container: NSView?
     private var failureBanner: NSView?
+    private var failureDetailLabel: NSTextField?
     private var didPromote = false
     private var isPresenting = false
     private var isParked = false
@@ -40,7 +41,8 @@ final class SignInPresenter: NSObject, NSWindowDelegate {
         }
     }
 
-    func showSignInFailure() {
+    func showSignInFailure(detail: String) {
+        failureDetailLabel?.stringValue = detail
         failureBanner?.isHidden = false
         show()
     }
@@ -142,6 +144,7 @@ final class SignInPresenter: NSObject, NSWindowDelegate {
         let detail = NSTextField(labelWithString: WelcomeCopy.signInFailedDetail)
         detail.font = .systemFont(ofSize: 12)
         detail.textColor = .secondaryLabelColor
+        failureDetailLabel = detail
         let retry = NSButton(title: WelcomeCopy.signInRetry, target: self, action: #selector(retrySignIn))
         retry.bezelStyle = .rounded
         retry.keyEquivalent = "\r"

@@ -164,7 +164,7 @@ final class DashboardSession: NSObject, WKNavigationDelegate, WKUIDelegate {
         }
         let status = http.statusCode
         httpStatus = status
-        if status == 304, DashboardURL.shouldCancelDashboardHTTPFailure(url: http.url ?? webView.url) {
+        if status == 304, DashboardURL.isDashboardHTTPURL(http.url ?? webView.url) {
             publish("Not modified")
             switch RefreshPolicy.htmlShellLoad(
                 statusCode: status,
@@ -184,7 +184,10 @@ final class DashboardSession: NSObject, WKNavigationDelegate, WKUIDelegate {
             }
             return
         }
-        if !DashboardURL.shouldCancelDashboardHTTPFailure(url: http.url ?? webView.url) {
+        if !DashboardURL.shouldCancelDashboardHTTPFailure(status: status, url: http.url ?? webView.url) {
+            if status == 403 {
+                publish("HTTP 403")
+            }
             decisionHandler(.allow)
             return
         }
@@ -250,12 +253,17 @@ final class DashboardSession: NSObject, WKNavigationDelegate, WKUIDelegate {
             publish("Waiting for sign-in")
             return
         }
-        if let resolved = DashboardURL.rememberableDashboardURL(url) {
-            delegate?.dashboardSessionDidResolveDashboard(resolved)
-        }
-        if DashboardURL.isDashboard(url) {
+        if DashboardURL.isSuccessfulDashboardLoad(url: url, status: httpStatus) {
+            if let resolved = DashboardURL.rememberableDashboardURL(url) {
+                delegate?.dashboardSessionDidResolveDashboard(resolved)
+            }
             delegate?.dashboardSessionDidReachDashboard()
             if replayHeldParse(), accepted?.resetRank == .weekly { return }
+        }
+        if let status = httpStatus, status >= 400 {
+            publish("HTTP \(status)")
+            schedulePolls()
+            return
         }
         guard url.scheme == "https" || url.scheme == "http" else { return }
         schedulePolls()
@@ -303,9 +311,9 @@ final class DashboardSession: NSObject, WKNavigationDelegate, WKUIDelegate {
 
     private func failIfNeeded(_ webView: WKWebView, _ error: Error) {
         guard webView === self.webView else { return }
-        let code = (error as NSError).code
-        if code == NSURLErrorCancelled { return }
-        publish("Navigation error \(code)")
+        let nsError = error as NSError
+        if DashboardURL.isIgnorableNavigationCancel(domain: nsError.domain, code: nsError.code) { return }
+        publish("Navigation error \(nsError.code)")
         settle(.other)
     }
 
