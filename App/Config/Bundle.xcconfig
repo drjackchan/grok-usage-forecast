@@ -12,6 +12,8 @@ DEVELOPMENT_TEAM =
 CODE_SIGNING_REQUIRED = NO
 CODE_SIGNING_ALLOWED = NO
 
-// Empty until a Sparkle EdDSA public key is generated. Paste the public key here.
+// Empty so this fork build does not start Sparkle. UpdateConfiguration.shouldStartUpdater
+// requires a 32-byte base64 SUPublicEDKey; an empty value keeps startingUpdater false.
+// Do not restore the upstream key: a later upstream release could otherwise replace this build.
 // The matching private key stays in the macOS Keychain and is never committed.
-SPARKLE_PUBLIC_ED_KEY = 1FjvZEqvXHwj6jw5uJFiDGRzsRXCq1mq9cmOYD9D40U=
+SPARKLE_PUBLIC_ED_KEY =
