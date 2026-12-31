@@ -17,6 +17,30 @@ final class WelcomeCopyTests: XCTestCase {
         )
         XCTAssertEqual(WelcomeCopy.signInRetry, "Try again")
         XCTAssertEqual(
+            WelcomeCopy.signInFailureDetail(
+                outcome: "HTTP 403",
+                httpStatus: 403,
+                path: "/dashboard/usage"
+            ),
+            "The site returned HTTP 403 for /dashboard/usage."
+        )
+        XCTAssertEqual(
+            WelcomeCopy.signInFailureDetail(
+                outcome: "Sign-in did not finish",
+                httpStatus: 200,
+                path: "/oauth-complete"
+            ),
+            WelcomeCopy.signInFailedDetail
+        )
+        XCTAssertEqual(
+            WelcomeCopy.signInFailureDetail(
+                outcome: "Navigation error 102",
+                httpStatus: 403,
+                path: "/cookie-chain"
+            ),
+            "The site returned HTTP 403 for /cookie-chain."
+        )
+        XCTAssertEqual(
             WelcomeCopy.bullets.map(\.symbol),
             ["lock.shield", "hand.raised", "person.crop.circle.badge.checkmark"]
         )
@@ -35,7 +59,8 @@ final class WelcomeCopyTests: XCTestCase {
             WelcomeCopy.syncingUsage,
             WelcomeCopy.signInFailedTitle,
             WelcomeCopy.signInFailedDetail,
-            WelcomeCopy.signInRetry
+            WelcomeCopy.signInRetry,
+            WelcomeCopy.signInFailureDetail(outcome: "HTTP 403", httpStatus: 403, path: "/dashboard/usage")
         ] + WelcomeCopy.bullets.map(\.text)
         assertNoDash(copy.joined(separator: "\n"))
     }

@@ -177,7 +177,7 @@ final class UsageForecastModel: ObservableObject, DashboardSessionDelegate {
             coordinator.recordServerError()
         case .other:
             guard isSignedIn else {
-                presenter.showSignInFailure()
+                presenter.showSignInFailure(detail: signInFailureDetail)
                 return
             }
             coordinator.recordFailure()
@@ -187,14 +187,25 @@ final class UsageForecastModel: ObservableObject, DashboardSessionDelegate {
     func dashboardSessionDidStall() {
         guard acceptsDashboard else { return }
         isRefreshing = false
-        guard isSignedIn else { return }
+        guard isSignedIn else {
+            presenter.showSignInFailure(detail: signInFailureDetail)
+            return
+        }
         coordinator.recordFailure()
     }
 
     func dashboardSessionDidFailSignIn() {
         guard acceptsDashboard, !isSignedIn else { return }
         isRefreshing = false
-        presenter.showSignInFailure()
+        presenter.showSignInFailure(detail: signInFailureDetail)
+    }
+
+    private var signInFailureDetail: String {
+        WelcomeCopy.signInFailureDetail(
+            outcome: diagnostic.outcome,
+            httpStatus: diagnostic.httpStatus,
+            path: diagnostic.urlPath
+        )
     }
 
     func dashboardSessionDidUpdateValidators(eTag: String?, lastModified: String?) {

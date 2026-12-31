@@ -115,13 +115,34 @@ final class DashboardURLTests: XCTestCase {
         )
         XCTAssertFalse(DashboardURL.shouldInjectUsageHook(url: complete))
         XCTAssertTrue(DashboardURL.shouldInjectUsageHook(url: url("https://grok.com/dashboard/usage")))
-        XCTAssertFalse(DashboardURL.shouldCancelDashboardHTTPFailure(url: complete))
+        XCTAssertFalse(DashboardURL.shouldCancelDashboardHTTPFailure(status: 403, url: complete))
         XCTAssertFalse(
-            DashboardURL.shouldCancelDashboardHTTPFailure(url: url("https://cursor.com/api/auth/login"))
+            DashboardURL.shouldCancelDashboardHTTPFailure(
+                status: 403,
+                url: url("https://cursor.com/api/auth/login")
+            )
+        )
+        XCTAssertFalse(
+            DashboardURL.shouldCancelDashboardHTTPFailure(
+                status: 403,
+                url: url("https://grok.com/dashboard/usage")
+            )
         )
         XCTAssertTrue(
-            DashboardURL.shouldCancelDashboardHTTPFailure(url: url("https://grok.com/dashboard/usage"))
+            DashboardURL.shouldCancelDashboardHTTPFailure(
+                status: 404,
+                url: url("https://grok.com/dashboard/usage")
+            )
         )
+        XCTAssertTrue(
+            DashboardURL.isSuccessfulDashboardLoad(url: url("https://grok.com/dashboard/usage"), status: 200)
+        )
+        XCTAssertFalse(
+            DashboardURL.isSuccessfulDashboardLoad(url: url("https://grok.com/dashboard/usage"), status: 403)
+        )
+        XCTAssertTrue(DashboardURL.isIgnorableNavigationCancel(domain: NSURLErrorDomain, code: NSURLErrorCancelled))
+        XCTAssertTrue(DashboardURL.isIgnorableNavigationCancel(domain: "WebKitErrorDomain", code: 102))
+        XCTAssertFalse(DashboardURL.isIgnorableNavigationCancel(domain: NSURLErrorDomain, code: -1009))
         XCTAssertTrue(DashboardURL.shouldFallbackToEntry(pageURL: signIn, attemptedDirect: true, alreadyFellBack: false))
         XCTAssertFalse(
             DashboardURL.shouldFallbackToEntry(pageURL: complete, attemptedDirect: true, alreadyFellBack: false)

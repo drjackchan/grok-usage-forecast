@@ -61,6 +61,11 @@ extension DashboardSession {
             return
         }
         stalled = true
+        if let status = httpStatus, status >= 400 {
+            publish("HTTP \(status)")
+            delegate?.dashboardSessionDidStall()
+            return
+        }
         publish("No usage percent in the dashboard text")
         delegate?.dashboardSessionDidStall()
     }
